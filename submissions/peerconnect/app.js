@@ -1,3 +1,4 @@
+
 'use strict';
 
 // PeerConnect uses a WebRTC DataChannel. Signalling is exchanged manually
@@ -113,7 +114,7 @@ function makeMessage(text) {
 function receiveMessage(message) {
   if (!isValidMessage(message)) return;
   logicalClock = Math.max(logicalClock, message.clock) + 1;
-  if (knownMessages.has(message.id)) return; // deduplicate retransmitted/history messages
+  if (knownMessages.has(message.id)) return;
   knownMessages.set(message.id, message);
   saveHistory();
 }
@@ -138,7 +139,6 @@ function handlePacket(raw) {
   if (packet.type === 'chat') { receiveMessage(packet); return; }
   if (packet.type === 'history-request') {
     const history = [...knownMessages.values()].slice(-MAX_HISTORY_ITEMS);
-    // Send small batches so a long history does not exceed the data-packet limit.
     for (let index = 0; index < history.length; index += 4) {
       sendPacket({ type: 'history', messages: history.slice(index, index + 4) });
     }
@@ -151,39 +151,108 @@ function handlePacket(raw) {
 
 function attachDataChannel(channel) {
   dataChannel = channel;
-  channel.onopen = () => { setConnectionState(true); setStatus('Peer connection established. You can now chat.', 'success'); syncHistory(); };
-  channel.onclose = () => { setConnectionState(false); setStatus('The peer disconnected. Your local history is still saved.'); };
+  channel.onopen = () => {
+    setConnectionState(true);
+    setStatus('Peer connection established. You can now chat.', 'success');
+    syncHistory();
+  };
+  channel.onclose = () => {
+    setConnectionState(false);
+    setStatus('The peer disconnected. Your local history is still saved.');
+  };
   channel.onerror = () => setStatus('A data-channel error occurred. Try reconnecting.', 'error');
   channel.onmessage = (event) => handlePacket(event.data);
 }
 
 function createPeerConnection() {
   if (peerConnection) peerConnection.close();
-  peerConnection = new RTCPeerConnection(rtcConfig);
-  peerConnection.onconnectionstatechange = () => {
-    if (peerConnection.connectionState === 'failed') setStatus('Connection failed. Try again on another network; some networks block direct peer connections.', 'error');
+
+  const pc = new RTCPeerConnection(rtcConfig);
+  peerConnection = pc;
+
+  pc.oniceconnectionstatechange = () => {
+    if (pc !== peerConnection) return;
+    if (pc.iceConnectionState === 'checking') {
+      setStatus('Checking network paths between devices…');
+    } else if (pc.iceConnectionState === 'connected' || pc.iceConnectionState === 'completed') {
+      setStatus('Network path found. Establishing the chat channel…', 'success');
+    } else if (pc.iceConnectionState === 'failed') {
+      setStatus('ICE connection failed. The devices could not find a usable network path. A TURN relay may be needed for these networks.', 'error');
+    } else if (pc.iceConnectionState === 'disconnected') {
+      setStatus('Connection temporarily interrupted. Waiting for the network…');
+    }
   };
-  peerConnection.ondatachannel = (event) => attachDataChannel(event.channel);
-  return peerConnection;
+
+  pc.onconnectionstatechange = () => {
+    if (pc !== peerConnection) return;
+    if (pc.connectionState === 'failed') {
+      setStatus('Peer connection failed. Check that the complete offer and answer codes were exchanged. If they were, these networks may require a TURN relay.', 'error');
+    } else if (pc.connectionState === 'connected') {
+      setStatus('Peer connection established. You can now chat.', 'success');
+    }
+  };
+
+  pc.onicegatheringstatechange = () => {
+    if (pc !== peerConnection) return;
+    if (pc.iceGatheringState === 'gathering') {
+      setStatus('Gathering network connection details… please wait.');
+    }
+  };
+
+  pc.ondatachannel = (event) => attachDataChannel(event.channel);
+  return pc;
 }
 
-function waitForIceGathering(pc) {
-  return new Promise((resolve) => {
+function waitForIceGathering(pc, timeoutMs = 30000) {
+  return new Promise((resolve, reject) => {
     if (pc.iceGatheringState === 'complete') return resolve();
-    const timeout = setTimeout(resolve, 12000);
-    pc.addEventListener('icegatheringstatechange', () => {
-      if (pc.iceGatheringState === 'complete') { clearTimeout(timeout); resolve(); }
-    });
+
+    let settled = false;
+    let timeout;
+
+    const cleanup = () => {
+      clearTimeout(timeout);
+      pc.removeEventListener('icegatheringstatechange', onStateChange);
+    };
+
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      resolve();
+    };
+
+    const onStateChange = () => {
+      if (pc.iceGatheringState === 'complete') finish();
+    };
+
+    timeout = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(new Error(
+        'ICE gathering did not finish within 30 seconds. The connection code was not generated because it might be incomplete. Reset and try again; a TURN server may be required on restrictive networks.'
+      ));
+    }, timeoutMs);
+
+    pc.addEventListener('icegatheringstatechange', onStateChange);
+    onStateChange();
   });
 }
 
 function encodeDescription(description) {
   return btoa(unescape(encodeURIComponent(JSON.stringify(description))));
 }
+
 function decodeDescription(code) {
-  if (typeof code !== 'string' || code.length > MAX_SIGNAL_LENGTH) throw new Error('Connection code is too large or invalid.');
+  if (typeof code !== 'string' || code.length > MAX_SIGNAL_LENGTH) {
+    throw new Error('Connection code is too large or invalid.');
+  }
   const decoded = JSON.parse(decodeURIComponent(escape(atob(code.trim()))));
-  if (!decoded || !['offer','answer'].includes(decoded.type) || typeof decoded.sdp !== 'string' || decoded.sdp.length > 50000) throw new Error('This does not look like a valid PeerConnect code.');
+  if (!decoded || !['offer', 'answer'].includes(decoded.type) ||
+      typeof decoded.sdp !== 'string' || decoded.sdp.length > 50000) {
+    throw new Error('This does not look like a valid PeerConnect code.');
+  }
   return decoded;
 }
 
@@ -192,12 +261,14 @@ async function createOffer() {
     const pc = createPeerConnection();
     attachDataChannel(pc.createDataChannel('peerconnect-chat', { ordered: true }));
     await pc.setLocalDescription(await pc.createOffer());
-    setStatus('Preparing offer… please wait.');
+    setStatus('Gathering network details for the offer… please wait.');
     await waitForIceGathering(pc);
     signalOutput.value = encodeDescription(pc.localDescription);
     signalOutputWrap.classList.remove('hidden');
     setStatus('Offer ready. Copy it and send it to your partner.', 'success');
-  } catch (error) { setStatus(`Could not create offer: ${error.message}`, 'error'); }
+  } catch (error) {
+    setStatus(`Could not create offer: ${error.message}`, 'error');
+  }
 }
 
 async function acceptOffer() {
@@ -207,51 +278,81 @@ async function acceptOffer() {
     const pc = createPeerConnection();
     await pc.setRemoteDescription(offer);
     await pc.setLocalDescription(await pc.createAnswer());
-    setStatus('Preparing answer… please wait.');
+    setStatus('Gathering network details for the answer… please wait.');
     await waitForIceGathering(pc);
     signalOutput.value = encodeDescription(pc.localDescription);
     signalOutputWrap.classList.remove('hidden');
     setStatus('Answer ready. Copy it and send it back to the person who created the offer.', 'success');
-  } catch (error) { setStatus(`Could not accept offer: ${error.message}`, 'error'); }
+  } catch (error) {
+    setStatus(`Could not accept offer: ${error.message}`, 'error');
+  }
 }
 
 async function acceptAnswer() {
   try {
     const answer = decodeDescription(signalInput.value);
     if (answer.type !== 'answer') throw new Error('Paste an answer code here.');
-    if (!peerConnection || peerConnection.signalingState !== 'have-local-offer') throw new Error('Create an offer first, then apply the answer.');
+    if (!peerConnection || peerConnection.signalingState !== 'have-local-offer') {
+      throw new Error('Create an offer first, then apply the answer.');
+    }
     await peerConnection.setRemoteDescription(answer);
     setStatus('Answer applied. Waiting for the peer connection to open…');
-  } catch (error) { setStatus(`Could not apply answer: ${error.message}`, 'error'); }
+  } catch (error) {
+    setStatus(`Could not apply answer: ${error.message}`, 'error');
+  }
 }
 
 el('createOfferBtn').addEventListener('click', createOffer);
 el('acceptOfferBtn').addEventListener('click', acceptOffer);
 el('acceptAnswerBtn').addEventListener('click', acceptAnswer);
+
 el('copySignalBtn').addEventListener('click', async () => {
-  try { await navigator.clipboard.writeText(signalOutput.value); setStatus('Connection code copied.', 'success'); }
-  catch { signalOutput.select(); setStatus('Select and copy the connection code manually.'); }
+  try {
+    await navigator.clipboard.writeText(signalOutput.value);
+    setStatus('Connection code copied.', 'success');
+  } catch {
+    signalOutput.select();
+    setStatus('Select and copy the connection code manually.');
+  }
 });
+
 el('resetBtn').addEventListener('click', () => {
   if (peerConnection) peerConnection.close();
-  peerConnection = null; dataChannel = null; signalInput.value = ''; signalOutput.value = '';
-  signalOutputWrap.classList.add('hidden'); setConnectionState(false); setStatus('Connection reset. Your saved messages have not been deleted.');
+  peerConnection = null;
+  dataChannel = null;
+  signalInput.value = '';
+  signalOutput.value = '';
+  signalOutputWrap.classList.add('hidden');
+  setConnectionState(false);
+  setStatus('Connection reset. Your saved messages have not been deleted.');
 });
+
 el('clearHistoryBtn').addEventListener('click', () => {
   if (!window.confirm('Clear the messages saved in this browser? This cannot delete copies stored by another peer.')) return;
-  knownMessages.clear(); saveHistory(); setStatus('Your local message history has been cleared. Other peers may still have their copies.');
+  knownMessages.clear();
+  saveHistory();
+  setStatus('Your local message history has been cleared. Other peers may still have their copies.');
 });
+
 el('messageForm').addEventListener('submit', (event) => {
   event.preventDefault();
   const text = messageInput.value.trim();
   if (!text || text.length > MAX_MESSAGE_LENGTH) return;
   const message = makeMessage(text);
-  knownMessages.set(message.id, message); saveHistory();
-  if (!sendPacket(message)) setStatus('Message saved locally, but it could not be sent because the peer is not connected.', 'error');
+  knownMessages.set(message.id, message);
+  saveHistory();
+  if (!sendPacket(message)) {
+    setStatus('Message saved locally, but it could not be sent because the peer is not connected.', 'error');
+  }
   messageInput.value = '';
 });
+
 displayNameInput.value = localStorage.getItem('peerconnect.displayName') || '';
-displayNameInput.addEventListener('change', () => localStorage.setItem('peerconnect.displayName', safeName()));
+displayNameInput.addEventListener('change', () => {
+  localStorage.setItem('peerconnect.displayName', safeName());
+});
+
 knownMessages = new Map(loadHistory().map((item) => [item.id, item]));
 logicalClock = Math.max(0, ...[...knownMessages.values()].map((item) => item.clock));
-renderMessages(); setConnectionState(false);
+renderMessages();
+setConnectionState(false);
