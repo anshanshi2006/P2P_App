@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#101827" />
+  <meta name="description" content="PeerConnect is a decentralised, browser-to-browser study chat built with WebRTC." />
+  <title>PeerConnect — P2P Study Room</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="PeerConnect home"><span class="brand-mark">P</span><span>PeerConnect</span></a>
+      <div class="topbar-right"><span class="privacy-pill"><span class="privacy-dot"></span> Peer-to-peer</span><span id="connectionLabel" class="connection-label">Not connected</span></div>
+    </header>
+
+    <main class="layout">
+      <section class="intro">
+        <div class="eyebrow">YOUR PRIVATE STUDY SPACE</div>
+        <h1>Study together.<br /><span>Connect directly.</span></h1>
+        <p>Chat and exchange study notes directly between browsers. Your messages are not stored on a central chat server.</p>
+        <div class="feature-row"><span>🔒 Direct connection</span><span>↻ Local history</span><span>⚡ Live messages</span></div>
+      </section>
+
+      <section class="connection-card card">
+        <div class="section-heading"><div><div class="eyebrow">STEP 1 · IDENTITY</div><h2>Your study profile</h2></div><span class="step-number">01</span></div>
+        <label for="displayName">Display name</label>
+        <input id="displayName" maxlength="24" placeholder="e.g. Anshanshi" autocomplete="nickname" />
+        <p class="hint">Names are self-selected and are not verified identities.</p>
+
+        <div class="divider"></div>
+        <div class="section-heading"><div><div class="eyebrow">STEP 2 · CONNECT</div><h2>Pair another device</h2></div><span class="step-number">02</span></div>
+        <p class="body-copy">PeerConnect uses manual connection codes. One person creates an offer; the other pastes it and returns an answer. No account or signalling server is needed.</p>
+        <div class="button-row">
+          <button id="createOfferBtn" class="button primary">Create connection offer</button>
+          <button id="resetBtn" class="button secondary">Reset connection</button>
+        </div>
+        <label for="signalInput">Paste a connection code here</label>
+        <textarea id="signalInput" rows="4" spellcheck="false" placeholder="Paste the offer or answer code here..."></textarea>
+        <div class="button-row compact">
+          <button id="acceptOfferBtn" class="button secondary">Accept offer & create answer</button>
+          <button id="acceptAnswerBtn" class="button secondary">Apply answer</button>
+        </div>
+        <div id="signalOutputWrap" class="signal-output hidden">
+          <div class="output-head"><label for="signalOutput">Your connection code</label><button id="copySignalBtn" class="text-button">Copy code</button></div>
+          <textarea id="signalOutput" rows="4" readonly spellcheck="false"></textarea>
+          <p class="hint">Send this code to your partner using a method you trust. Do not post it publicly.</p>
+        </div>
+        <div id="statusMessage" class="status-message" role="status" aria-live="polite">Enter your name to get started.</div>
+      </section>
+
+      <section class="chat-card card">
+        <div class="chat-header"><div><div class="eyebrow">YOUR ROOM</div><h2>Study chat</h2><p id="peerLabel" class="hint">Waiting for another device</p></div><div id="peerAvatar" class="avatar">?</div></div>
+        <div class="chat-toolbar"><span id="messageCount">0 messages</span><button id="clearHistoryBtn" class="text-button">Clear my history</button></div>
+        <div id="messages" class="messages" aria-live="polite"><div class="empty-state"><div class="empty-icon">✦</div><strong>Your conversation starts here</strong><span>Connect another device to send your first message.</span></div></div>
+        <form id="messageForm" class="composer">
+          <input id="messageInput" maxlength="2000" placeholder="Write a message..." autocomplete="off" disabled />
+          <button id="sendBtn" class="send-button" type="submit" disabled aria-label="Send message">➤</button>
+        </form>
+        <div class="chat-footnote">Messages are saved only in this browser. A connected peer may keep their own copy.</div>
+      </section>
+    </main>
+    <footer>PeerConnect · A student-built decentralised web application · WebRTC DataChannel</footer>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>
