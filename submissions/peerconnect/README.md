@@ -1,140 +1,299 @@
 # PeerConnect — Decentralised Study & Chat Room
 
-A browser-to-browser study chat built with **WebRTC DataChannels**. Users exchange chat messages directly between their devices. GitHub Pages only hosts the static HTML, CSS and JavaScript files; it does not receive or store chat messages.
+A browser-to-browser study chat application built using **WebRTC DataChannels**. Users can exchange chat messages directly between their devices without depending on a central messaging server.
 
-> **Group details to complete before submission:** Replace the four member placeholders below with the correct names, SAP IDs and actual contributions. Every member must make commits using their own GitHub account.
+GitHub Pages hosts the static HTML, CSS and JavaScript files. Chat messages are exchanged directly between connected browsers.
 
-## Group members
+## 1. Student Details
 
-| Member | Name | SAP ID | Contribution |
+| Role | Name | SAP ID | Contribution |
 |---|---|---|---|
-| 1 | [Name] | [SAP ID] | [Actual contribution] |
-| 2 | [Name] | [SAP ID] | [Actual contribution] |
-| 3 | [Name] | [SAP ID] | [Actual contribution] |
-| 4 | [Name] | [SAP ID] | [Actual contribution] |
+| Individual Developer | Anshanshi Pandey | 590024617 | Application UI, WebRTC connection flow, peer messaging, local history, message validation, documentation and testing |
 
-## Live link
+**GitHub Username:** anshanshi2006
 
-After enabling GitHub Pages, add the published URL here:
+**GitHub Repository:** https://github.com/anshanshi2006/P2P_App
 
-`https://<github-username>.github.io/P2P_App/submissions/<group-name>/`
+**Project Folder:** `submissions/peerconnect/`
 
-## Features
+**Submission Type:** Individual submission (subject to faculty approval).
 
-- One-to-one browser connection using WebRTC `RTCPeerConnection` and an ordered `RTCDataChannel`.
-- Manual offer/answer exchange: one peer creates an offer, the other creates an answer, and the first peer applies that answer. This avoids a signalling backend.
-- Chat messages are exchanged through the data channel after the connection is established.
-- Message history is stored in each user's own browser using `localStorage`.
-- Peers request and exchange recent history when a data channel opens.
-- Message IDs prevent the same message from appearing twice after history synchronisation.
-- A Lamport-style logical clock is used for ordering messages without relying only on device wall clocks.
-- Incoming message text is rendered with `textContent`, not interpreted as HTML.
-- Incoming message length, history size and packet size are limited.
-- The application supports one peer connection at a time, avoiding a full-mesh connection explosion.
+## 2. Live Application
 
-## How to run
+After enabling GitHub Pages, the application will be available at:
 
-1. Open `index.html` in a modern browser for a local UI check. For WebRTC clipboard features and realistic deployment testing, use HTTPS or localhost.
-2. Deploy the folder to GitHub Pages (steps below).
-3. Open the live HTTPS URL on two different devices/browsers.
-4. On Device A, enter a display name and click **Create connection offer**.
-5. Copy Device A's offer code and transfer it privately to Device B (for example, by a temporary message).
-6. On Device B, paste the offer into the connection-code box and click **Accept offer & create answer**.
-7. Copy Device B's answer and send it back to Device A.
-8. On Device A, paste the answer and click **Apply answer**.
-9. Wait for the status to show **Connected**, then exchange messages.
+https://anshanshi2006.github.io/P2P_App/submissions/peerconnect/
 
-The offer/answer codes contain WebRTC connection information. Share them only with the intended peer. The app does not provide identity authentication; display names can be impersonated.
+The live link should be tested after deployment.
 
-## Decentralised-system problems addressed
+## 3. Project Objectives
 
-| Assignment problem | How PeerConnect addresses it |
+The main objectives of PeerConnect are:
+
+- To understand decentralised communication.
+- To establish direct browser-to-browser communication using WebRTC.
+- To exchange messages without a central messaging server.
+- To maintain message history locally.
+- To prevent duplicate messages.
+- To handle message ordering.
+- To validate incoming data and prevent malicious input.
+- To understand the limitations of peer-to-peer networking.
+
+## 4. Features
+
+1. **Peer-to-Peer Communication:** Establishes a direct connection between two browsers using WebRTC.
+2. **WebRTC DataChannels:** Transfers chat messages directly between connected devices.
+3. **Manual Signalling:** Uses offer and answer exchange to establish the connection without a dedicated signalling server.
+4. **Local Message History:** Stores messages in the browser using localStorage.
+5. **History Synchronisation:** Exchanges recent messages when a connection is established.
+6. **Duplicate Message Prevention:** Uses unique message IDs to prevent repeated messages.
+7. **Message Ordering:** Uses a logical clock to help maintain a consistent message order.
+8. **Input Validation:** Validates incoming messages and limits message sizes.
+9. **XSS Protection:** Displays message content as text instead of executing HTML.
+10. **Responsive Interface:** Provides a chat interface suitable for different screen sizes.
+
+## 5. Technologies Used
+
+| Technology | Purpose |
 |---|---|
-| 1. Late joiners see no history | When the data channel opens, the new peer sends a history request. The connected peer responds with its recent locally held messages. |
-| 2. Data lost on refresh | Each browser saves its own message history in `localStorage`; refreshing the page reloads that local copy. |
-| 3. Messages in the wrong order | Messages carry a logical clock. Peers update the clock on receipt and sort by logical clock, with message ID as a deterministic tie-breaker. This is a practical ordering strategy, not a guarantee of a universal real-world chronology. |
-| 4. Duplicate messages | Every message has a UUID. The receiver ignores a message ID it has already stored, including repeats arriving during history sync. |
-| 9. Malicious input | Incoming JSON is parsed and validated; text length and packet/history sizes are bounded; message content is displayed using `textContent` so HTML/script text is not executed. |
-| 7. Too many people in one room | This version intentionally supports a one-to-one connection rather than connecting every participant to every other participant. This keeps connection count bounded, but does not provide group mesh chat. |
+| HTML5 | Application structure |
+| CSS3 | Styling and responsive design |
+| JavaScript | Application functionality |
+| WebRTC | Direct peer communication |
+| RTCDataChannel | Message transfer |
+| localStorage | Local message persistence |
+| STUN | Helps discover network connection paths |
+| GitHub | Source code management |
+| GitHub Pages | Static website hosting |
 
-## Architecture
+## 6. How the Application Works
+
+PeerConnect uses WebRTC to establish a direct connection between two browsers.
+
+### Connection Process
+
+1. Device A generates a WebRTC connection offer.
+2. Device A shares the offer with Device B.
+3. Device B accepts the offer and generates an answer.
+4. Device B sends the answer back to Device A.
+5. Device A applies the answer.
+6. Both devices establish a peer-to-peer connection.
+7. Messages are exchanged using WebRTC DataChannels.
+
+### Architecture
 
 ```text
-Device A (browser)                           Device B (browser)
-------------------                           ------------------
-Create SDP offer  -- copy/paste out-of-band --> Accept offer
-Apply SDP answer  <-- copy/paste out-of-band -- Create SDP answer
-       |                                              |
-       +========== WebRTC DataChannel ================+
-                    chat / history
+          DEVICE A                         DEVICE B
+       (Web Browser)                    (Web Browser)
 
-Each device stores its own message history in its own localStorage.
-GitHub Pages serves static application files only.
-STUN helps peers discover network paths; it does not store chat messages.
+      Create Offer
+           |
+           | ---- Offer Code ----------->
+           |                            |
+           |                       Accept Offer
+           |                       Create Answer
+           |                            |
+           | <---- Answer Code ---------
+           |
+       Apply Answer
+           |
+           |
+           +======= WebRTC DataChannel =======+
+           |                                  |
+           |        Direct Communication      |
+           |                                  |
+        Send Message  <-------------->  Receive Message
+        Receive Message <-------------> Send Message
+
+       Local Storage                  Local Storage
+       Message History                Message History
 ```
 
-## Libraries and services
+GitHub Pages only serves the application files. It does not act as the messaging server.
 
-- WebRTC APIs built into modern browsers (`RTCPeerConnection`, `RTCDataChannel`).
-- Google public STUN server: `stun:stun.l.google.com:19302`.
-- GitHub Pages for static hosting.
-- Google Fonts (DM Sans and Manrope) for typography. The app's core communication does not depend on a JavaScript framework or backend.
+## 7. Decentralised-System Problems Addressed
 
-**Network limitation:** STUN alone cannot establish every connection. Some restrictive NATs/firewalls require a TURN relay. A TURN service may relay encrypted WebRTC traffic; if one is added, credit the provider here. No TURN credentials are included in this starter project.
+PeerConnect addresses the following problems:
 
-## Testing checklist
+### Problem 1: Late Joiners Cannot See Previous Messages
 
-- [ ] Open the published app on two separate devices.
-- [ ] Complete offer/answer exchange and confirm both sides show Connected.
-- [ ] Send messages in both directions.
-- [ ] Refresh one device and confirm its own history remains.
-- [ ] Reconnect and confirm history sync does not create duplicate messages.
-- [ ] Send a message containing `<script>alert(1)</script>` and verify it appears as text only.
-- [ ] Try a message longer than 2,000 characters and confirm it is not sent.
-- [ ] Test on a second network if possible; document any network restriction.
+**Solution:** When a new peer connects, it requests recent message history from the connected peer. The peer can respond with messages stored locally.
 
-## Development issues / actual testing log
+### Problem 2: Data Loss After Refreshing
 
-The assignment asks for at least five problems actually faced during development, with the cause, attempted fix and final solution. **Do not submit invented testing claims.** Use this table as a recording template and replace each bracketed field with what your group genuinely observes while building/testing:
+**Solution:** Messages are stored in localStorage. Therefore, refreshing the browser does not automatically remove the locally saved chat history.
 
-| Problem observed | Why it happened | What we tried | Final solution / evidence |
+### Problem 3: Messages Arriving in the Wrong Order
+
+**Solution:** A logical clock is used to help order messages. Message IDs provide a deterministic tie-breaker when timestamps are equal.
+
+### Problem 4: Duplicate Messages
+
+**Solution:** Every message has a unique ID. Before storing a received message, the application checks whether that ID already exists.
+
+### Problem 5: Malicious Input
+
+**Solution:** Incoming messages are validated, message sizes are limited, and textContent is used to display message content safely instead of interpreting it as HTML.
+
+### Problem 6: Too Many Connections
+
+**Solution:** The current version supports one-to-one communication rather than connecting every user to every other user. This limits the number of simultaneous peer connections.
+
+## 8. Project Folder Structure
+
+```text
+P2P_App/
+│
+├── README.md
+├── app.js
+├── index.html
+├── style.css
+│
+└── submissions/
+    │
+    └── peerconnect/
+        │
+        ├── index.html
+        ├── styles.css
+        ├── app.js
+        ├── README.md
+        └── .gitkeep
+```
+
+## 9. Instructions to Run the Application
+
+### Step 1: Open the Application
+
+Open the deployed HTTPS application URL in a modern browser.
+
+### Step 2: Connect Device A
+
+- Enter a display name.
+- Click **Create connection offer**.
+- Copy the generated offer code.
+
+### Step 3: Connect Device B
+
+- Open the same application on another device.
+- Paste Device A's offer code.
+- Click **Accept offer & create answer**.
+- Copy the generated answer code.
+
+### Step 4: Complete the Connection
+
+- Return to Device A.
+- Paste Device B's answer code.
+- Click **Apply answer**.
+- Wait until the connection status displays Connected.
+
+### Step 5: Exchange Messages
+
+Once connected, both users can exchange messages directly through the application.
+
+**Note:** The offer and answer codes contain connection information. Share them only with the intended peer.
+
+## 10. Testing Checklist
+
+The following tests should be performed before final submission.
+
+| Test Case | Expected Result | Status |
+|---|---|---|
+| Open application | Application loads successfully | Pending |
+| Connect two devices | WebRTC connection established | Pending |
+| Send message | Message received by other peer | Pending |
+| Send message in reverse direction | Two-way communication works | Pending |
+| Refresh browser | Local chat history remains | Pending |
+| Synchronise history | Previous messages are received without duplicates | Pending |
+| Send duplicate message | Duplicate is ignored | Pending |
+| Send HTML/script text | Content is displayed as text | Pending |
+| Send oversized message | Message is rejected | Pending |
+
+Update the status after actually performing each test.
+
+## 11. Development Problems and Solutions
+
+The assignment requires documenting at least five problems encountered during development.
+
+The following table is provided to record actual observations during implementation and testing.
+
+| Problem | Possible Cause | Attempted Solution | Final Result |
 |---|---|---|---|
-| [Record actual issue 1] | [Cause] | [Attempt] | [Fix and test result] |
-| [Record actual issue 2] | [Cause] | [Attempt] | [Fix and test result] |
-| [Record actual issue 3] | [Cause] | [Attempt] | [Fix and test result] |
-| [Record actual issue 4] | [Cause] | [Attempt] | [Fix and test result] |
-| [Record actual issue 5] | [Cause] | [Attempt] | [Fix and test result] |
+| WebRTC connection failure | Network or ICE connectivity issue | Check offer and answer exchange | To be documented after testing |
+| Messages not appearing | DataChannel not open | Check connection state | To be documented after testing |
+| Chat history disappearing | Local storage issue | Check localStorage operations | To be documented after testing |
+| Duplicate messages | Repeated history synchronisation | Check unique message IDs | To be documented after testing |
+| Incorrect message ordering | Concurrent message arrival | Check logical clock implementation | To be documented after testing |
 
-## GitHub submission steps (from the assignment brief)
+**Important:** These are testing areas, not claims that these errors have already occurred. Actual causes, attempts and results must be recorded after testing.
 
-1. One group member forks `https://github.com/Yogeshrathia07/P2P_App`.
-2. Add the other three members as collaborators on the fork.
-3. Clone the fork and create the group's folder:
+## 12. GitHub Deployment
 
-   ```bash
-   git clone https://github.com/<username>/P2P_App.git
-   cd P2P_App
-   mkdir -p submissions/<group-name>
-   ```
+The project is stored in the following directory:
 
-4. Copy the contents of this project folder into `submissions/<group-name>/`.
-5. Each member should make meaningful commits from their own GitHub account. Example:
+`submissions/peerconnect/`
 
-   ```bash
-   git add submissions/<group-name>
-   git commit -m "Add PeerConnect P2P study chat"
-   git push
-   ```
+GitHub Pages deployment steps:
 
-6. In the fork, open **Settings → Pages → Deploy from a branch → main → /(root) → Save**.
-7. Confirm the live URL works between two devices.
-8. Open a pull request to the original repository. Use title `<group-name>: PeerConnect` and include all member names, SAP IDs and the live URL in the description.
+1. Open the repository Settings.
+2. Select Pages.
+3. Under Build and deployment, select Deploy from a branch.
+4. Select the `main` branch.
+5. Select the root (`/`) folder.
+6. Click Save.
+7. Wait for GitHub Pages to publish the website.
+8. Open the published project URL and test it.
 
-## Important limitations
+Expected application URL:
 
-- The application is one-to-one, not a multi-user group room.
-- Manual signalling is required for each new connection.
-- Display names are not authenticated; a peer can claim another person's name.
-- A peer can only provide history it still has stored and chooses to share. Offline devices cannot be contacted to delete their copies.
-- `localStorage` is per browser/origin and has finite capacity; the app caps its retained history at 300 messages.
-- The logical clock provides a consistent merge order for received messages but cannot prove the exact real-world order of simultaneous sends on devices with unsynchronised clocks.
+https://anshanshi2006.github.io/P2P_App/submissions/peerconnect/
+
+## 13. Individual Contribution
+
+The project is being developed individually by:
+
+**Anshanshi Pandey**
+
+**SAP ID:** 590024617
+
+The individual contribution includes:
+
+- Designing the application interface.
+- Implementing the WebRTC connection workflow.
+- Implementing peer-to-peer messaging.
+- Managing local message history.
+- Implementing message validation.
+- Working on duplicate prevention and message ordering.
+- Preparing documentation.
+- Testing the application.
+- Preparing GitHub deployment.
+
+All contributions should be reflected truthfully in the Git commit history.
+
+## 14. Limitations
+
+- The current application supports one-to-one communication.
+- Manual offer and answer exchange is required.
+- Display names are not authenticated.
+- STUN alone cannot guarantee connectivity across every network.
+- Some restrictive networks may require a TURN relay.
+- Message history is stored separately in each browser.
+- Offline devices cannot be contacted to update or delete their stored copies.
+- Logical clocks help establish a consistent order but cannot guarantee the exact real-world order of simultaneous messages.
+
+## 15. Conclusion
+
+PeerConnect demonstrates the basic principles of decentralised communication using WebRTC.
+
+It enables two browsers to establish a direct connection and exchange messages without relying on a central messaging server. It also demonstrates local data persistence, message validation, duplicate prevention and logical message ordering.
+
+Through this project, the concepts of peer-to-peer networking, decentralised architecture and browser-based communication can be understood practically.
+
+---
+
+**Project:** PeerConnect — Decentralised Study & Chat Room
+
+**Developed by:** Anshanshi Pandey
+
+**SAP ID:** 590024617
+
+**GitHub:** https://github.com/anshanshi2006/P2P_App
